@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Kalkulator Harga Jeruk</title>
+    </head>
+    <body>
+        <h2>Kalkulator Harga Jeruk</h2>
+
+        <label>Masukkan berat (kg): </label>
+        <input type="number" id="berat" placeholder="contoh: 2" step="0.1" />
+        <button onclick="hitung()">Hitung</button>
+
+        <h3>Hasil:</h3>
+        <p id="totalSebelum"></p>
+        <p id="diskon"></p>
+        <p id="totalSetelah"></p>
+
+        <script>
+            function hitung() {
+                const hargaPerKg = 5000; // 500 rupiah per 100 gram
+                const diskonPersen = 0.05;
+
+                //get input
+                let berat = parseFloat(document.getElementById("berat").value);
+                if (isNaN(berat) || berat <= 0) {
+                    alert("Masukkan berat yang valid!");
+                    return;
+                }
+
+                // Menghitung total sebelum diskon
+                let totalSebelum = berat * hargaPerKg;
+                let potongan = totalSebelum * diskonPersen;
+                let totalSetelah = totalSebelum - potongan;
+
+                //output
+                document.getElementById("totalSebelum").innerText =
+                    "Total sebelum diskon: Rp " + totalSebelum.toLocaleString();
+
+                document.getElementById("diskon").innerText =
+                    "Diskon (5%): Rp " + potongan.toLocaleString();
+
+                document.getElementById("totalSetelah").innerText =
+                    "Total setelah diskon: Rp " + totalSetelah.toLocaleString();
+            }
+        </script>
+    </body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>
+            Konversi Jam Menit Detik ke Total Detik By Zaldi Trenggono
+        </title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background: #f2f2f2;
+                padding: 30px;
+                text-align: center;
+            }
+            input {
+                width: 60px;
+                padding: 5px;
+                margin: 5px;
+                font-size: 16px;
+                text-align: center;
+            }
+            button {
+                padding: 8px 12px;
+                font-size: 16px;
+                cursor: pointer;
+            }
+            p {
+                margin-top: 15px;
+                font-weight: bold;
+            }
+        </style>
+    </head>
+    <body>
+        <h2>Konversi Jam, Menit, Detik -> Total Detik</h2>
+        <p>BY Zaldi ganteng</p>
+
+        <div>
+            <input type="number" id="jam" placeholder="Jam" />
+            <input type="number" id="menit" placeholder="Menit" />
+            <input type="number" id="detik" placeholder="Detik" />
+        </div>
+
+        <button onclick="konversi()">Hitung</button>
+
+        <p id="hasil"></p>
+
+        <script>
+            function konversi() {
+                // ambil nilai dari input
+                const jam = parseInt(document.getElementById("jam").value) || 0;
+                const menit =
+                    parseInt(document.getElementById("menit").value) || 0;
+                const detik =
+                    parseInt(document.getElementById("detik").value) || 0;
+
+                // rumus total detik
+                const totalDetik = jam * 3600 + menit * 60 + detik;
+
+                // tampilkan hasil
+                document.getElementById("hasil").innerText =
+                    `Total: ${totalDetik} detik`;
+            }
+        </script>
+    </body>
+</html>

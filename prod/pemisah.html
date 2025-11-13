@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Soal Number 2 By Zaldi T PPLG X-4</title>
+    </head>
+    <body>
+        <!--<center>-->
+        <h2>Pemisah antara satuan puluhan ratusan ribuan</h2>
+        <input type="number" id="an" />
+        <br />
+        <button class="convert-button" onclick="konversi()">
+            Konversi Angka
+        </button>
+        <h3 id="1">Satuan:</h3>
+        <h3 id="2">Puluhan:</h3>
+        <h3 id="3">Ratusan:</h3>
+        <h3 id="4">Ribuan:</h3>
+        <script>
+            function konversi() {
+                // rumus
+                let angka = parseInt(document.getElementById("an").value);
+                let satuan = angka % 10;
+                let puluhan = Math.floor((angka % 100) / 10);
+                let ratusan = Math.floor((angka % 1000) / 100);
+                let ribuan = Math.floor((angka % 10000) / 1000);
+
+                // output
+                document.getElementById("1").innerHTML =
+                    "Satuan  : <strong>" + satuan + "</strong>";
+                document.getElementById("2").innerHTML =
+                    "Puluhan : <strong>" + puluhan + "</strong>";
+                document.getElementById("3").innerHTML =
+                    "Ratusan : <strong>" + ratusan + "</strong>";
+                document.getElementById("4").innerHTML =
+                    "Ribuan  : <strong>" + ribuan + "</strong>";
+            }
+        </script>
+    </body>
+</html>

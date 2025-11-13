@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>SimHack • Terminal Simulator</title>
+        <link rel="icon" href="data:," />
+        <style>
+            :root {
+                --bg: #060606;
+                --glass: rgba(255, 255, 255, 0.03);
+                --glass-2: rgba(255, 255, 255, 0.02);
+                --border: rgba(255, 255, 255, 0.06);
+                --muted: #c7c7c7;
+                --accent: #ffffff;
+                --radius: 14px;
+                --mono:
+                    ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono",
+                    monospace;
+            }
+
+            /* page */
+            html,
+            body {
+                height: 100%;
+                background: linear-gradient(180deg, #050505, #0e0e0e);
+                color: var(--muted);
+                font-family: var(--mono);
+                -webkit-font-smoothing: antialiased;
+                margin: 0;
+            }
+            * {
+                box-sizing: border-box;
+            }
+
+            .app {
+                min-height: 100vh;
+                display: grid;
+                grid-template-columns: 1fr 360px;
+                gap: 28px;
+                padding: 34px;
+                align-items: stretch;
+            }
+
+            /* panel now using flex column so terminal area stays fixed */
+            .panel {
+                border-radius: var(--radius);
+                background: linear-gradient(
+                    180deg,
+                    var(--glass),
+                    var(--glass-2)
+                );
+                border: 1px solid var(--border);
+                box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+                backdrop-filter: blur(14px) saturate(120%);
+                padding: 18px;
+                position: relative;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column; /* important: keep header, terminal, controls stacked */
+                gap: 12px;
+            }
+
+            /* top bar small */
+            .topbar {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 0;
+                height: 36px;
+            }
+            .dots {
+                display: flex;
+                gap: 8px;
+            }
+            .dot {
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+            }
+            .dot.r {
+                background: #fff;
+                opacity: 0.9;
+            }
+            .dot.y {
+                background: #eaeaea;
+                opacity: 0.8;
+            }
+            .dot.g {
+                background: #cfcfcf;
+                opacity: 0.7;
+            }
+            .title {
+                font-weight: 700;
+                color: var(--accent);
+                font-size: 13px;
+            }
+
+            /* terminal: fixed flexible area */
+            .terminal {
+                /* using flex:1 ensures terminal consumes available space but won't grow past container */
+                flex: 1 1 auto;
+                min-height: 360px; /* minimum visible height */
+                max-height: calc(
+                    100vh - 260px
+                ); /* responsive cap to avoid overflowing viewport */
+                border-radius: 10px;
+                padding: 16px;
+                background: linear-gradient(
+                    180deg,
+                    rgba(255, 255, 255, 0.01),
+                    rgba(255, 255, 255, 0.005)
+                );
+                overflow: auto;
+                font-size: 14px;
+                line-height: 1.5;
+                color: var(--muted);
+                position: relative;
+            }
+            .line {
+                white-space: pre-wrap;
+                margin-bottom: 6px;
+            }
+            .cursor {
+                display: inline-block;
+                width: 8px;
+                height: 16px;
+                background: var(--accent);
+                vertical-align: bottom;
+                margin-left: 6px;
+                animation: blink 1s steps(1) infinite;
+            }
+            @keyframes blink {
+                50% {
+                    opacity: 0;
+                }
+            }
+
+            /* controls bottom (ke bawah terminal) */
+            .controls {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                margin-top: 0;
+            }
+            .btn {
+                background: transparent;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                color: var(--accent);
+                padding: 8px 12px;
+                border-radius: 10px;
+                cursor: pointer;
+                font-size: 13px;
+                transition:
+                    transform 0.12s ease,
+                    box-shadow 0.12s ease;
+            }
+            .btn:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+            }
+
+            /* input bar */
+            .inputbar {
+                display: flex;
+                gap: 8px;
+                margin-top: 6px;
+                align-items: center;
+            }
+            #cmd {
+                flex: 1;
+                background: rgba(0, 0, 0, 0.25);
+                border: 1px solid rgba(255, 255, 255, 0.03);
+                padding: 10px 12px;
+                border-radius: 10px;
+                color: var(--accent);
+                outline: none;
+                font-family: var(--mono);
+            }
+            #cmd::placeholder {
+                color: #7f7f7f;
+            }
+
+            /* right column */
+            .side {
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+            }
+            .card {
+                padding: 14px;
+                border-radius: 12px;
+                background: linear-gradient(
+                    180deg,
+                    rgba(255, 255, 255, 0.015),
+                    rgba(255, 255, 255, 0.01)
+                );
+                border: 1px solid rgba(255, 255, 255, 0.04);
+                backdrop-filter: blur(8px);
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            }
+            .card h3 {
+                margin: 0 0 8px 0;
+                color: var(--accent);
+                font-size: 15px;
+            }
+
+            /* tools grid */
+            .tools {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+            }
+            .tool {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                padding: 10px;
+                border-radius: 10px;
+                background: rgba(255, 255, 255, 0.01);
+                border: 1px solid rgba(255, 255, 255, 0.03);
+                cursor: pointer;
+                transition:
+                    transform 0.12s ease,
+                    box-shadow 0.12s ease;
+            }
+            .tool:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+            }
+            .tool .icon {
+                width: 34px;
+                height: 34px;
+                border-radius: 9px;
+                background: linear-gradient(180deg, #fff, #ddd);
+                color: #000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 700;
+            }
+            .tool .meta {
+                display: flex;
+                flex-direction: column;
+            }
+            .tool .meta .name {
+                font-weight: 700;
+                color: var(--accent);
+                font-size: 13px;
+            }
+            .tool .meta .desc {
+                font-size: 12px;
+                color: #9d9d9d;
+            }
+
+            /* mini telemetry bars */
+            .mini {
+                margin-top: 8px;
+                font-size: 13px;
+                color: var(--muted);
+            }
+            .bar {
+                height: 10px;
+                background: rgba(255, 255, 255, 0.03);
+                border-radius: 8px;
+                overflow: hidden;
+                margin-top: 8px;
+            }
+            .bar > i {
+                display: block;
+                height: 100%;
+                width: 0%;
+                background: linear-gradient(90deg, #ffffff, #d9d9d9);
+                transition: width 800ms cubic-bezier(0.2, 0.9, 0.3, 1);
+            }
+
+            /* small screens */
+            @media (max-width: 1000px) {
+                .app {
+                    grid-template-columns: 1fr;
+                    padding: 18px;
+                    gap: 12px;
+                }
+                .terminal {
+                    min-height: 320px;
+                    max-height: 54vh;
+                }
+            }
+
+            /* subtle entrance */
+            .fade {
+                animation: fade 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+            }
+            @keyframes fade {
+                from {
+                    opacity: 0;
+                    transform: translateY(8px);
+                }
+                to {
+                    opacity: 1;
+                    transform: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="app">
+            <!-- LEFT: Terminal -->
+            <div class="panel fade">
+                <div class="topbar">
+                    <div class="dots">
+                        <div class="dot r"></div>
+                        <div class="dot y"></div>
+                        <div class="dot g"></div>
+                    </div>
+                    <div class="title">simhack • terminal</div>
+                    <div
+                        style="
+                            margin-left: auto;
+                            color: var(--muted);
+                            font-size: 13px;
+                        "
+                    >
+                        STATUS: <strong id="status">idle</strong>
+                    </div>
+                </div>
+
+                <!-- terminal area stays inside flex container; fixed size handled by CSS -->
+                <div
+                    class="terminal"
+                    id="terminal"
+                    role="log"
+                    aria-live="polite"
+                ></div>
+
+                <!-- controls and input are normal flow below terminal -->
+                <div class="controls">
+                    <button class="btn" id="clearBtn">Clear</button>
+                    <button class="btn" id="demoBtn">Run Demo</button>
+                </div>
+
+                <div class="inputbar">
+                    <input
+                        id="cmd"
+                        placeholder="Ketik apa saja → Enter untuk jalankan simulasi (fake)"
+                        autocomplete="off"
+                    />
+                    <button class="btn" id="sendBtn">Run</button>
+                </div>
+            </div>
+
+            <!-- RIGHT: Tools & Telemetry -->
+            <div class="side">
+                <div class="card fade">
+                    <h3>Tools (Kali Linux — names only)</h3>
+                    <div class="tools" id="toolsGrid">
+                        <div class="tool" data-tool="nmap">
+                            <div class="icon">N</div>
+                            <div class="meta">
+                                <div class="name">nmap</div>
+                                <div class="desc">Network scanner</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="metasploit">
+                            <div class="icon">M</div>
+                            <div class="meta">
+                                <div class="name">Metasploit</div>
+                                <div class="desc">Exploit framework</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="aircrack">
+                            <div class="icon">A</div>
+                            <div class="meta">
+                                <div class="name">aircrack-ng</div>
+                                <div class="desc">Wireless tools</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="wireshark">
+                            <div class="icon">W</div>
+                            <div class="meta">
+                                <div class="name">Wireshark</div>
+                                <div class="desc">Packet analyzer</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="hydra">
+                            <div class="icon">H</div>
+                            <div class="meta">
+                                <div class="name">hydra</div>
+                                <div class="desc">Password cracker</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="burpsuite">
+                            <div class="icon">B</div>
+                            <div class="meta">
+                                <div class="name">burpsuite</div>
+                                <div class="desc">Web proxy</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="john">
+                            <div class="icon">J</div>
+                            <div class="meta">
+                                <div class="name">john</div>
+                                <div class="desc">Password tool</div>
+                            </div>
+                        </div>
+                        <div class="tool" data-tool="tcpdump">
+                            <div class="icon">T</div>
+                            <div class="meta">
+                                <div class="name">tcpdump</div>
+                                <div class="desc">CLI packet sniffer</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card fade">
+                    <h3>Mini Telemetry</h3>
+                    <div class="mini">
+                        External IP <strong id="extip">—</strong>
+                    </div>
+
+                    <div class="mini" style="margin-top: 10px">Brute</div>
+                    <div class="bar"><i id="bruteBar"></i></div>
+
+                    <div class="mini" style="margin-top: 10px">Exfil</div>
+                    <div class="bar"><i id="exfilBar"></i></div>
+                </div>
+
+                <div class="card fade">
+                    <h3>About</h3>
+                    <div style="font-size: 13px; color: var(--muted)">
+                        Simulasi visual — semua output palsu. Ditujukan untuk
+                        demo UI/UX dan efek terminal. Jangan dipakai untuk
+                        aktivitas ilegal.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            /* Single-file SimHack — terminal fixed size update
+   - Terminal won't expand with text anymore; user scrolls inside terminal
+   - Autoscroll logic preserved (new lines bring viewport down)
+*/
+
+            // DOM
+            const terminal = document.getElementById("terminal");
+            const cmd = document.getElementById("cmd");
+            const sendBtn = document.getElementById("sendBtn");
+            const clearBtn = document.getElementById("clearBtn");
+            const demoBtn = document.getElementById("demoBtn");
+            const toolsGrid = document.getElementById("toolsGrid");
+            const statusEl = document.getElementById("status");
+            const extipEl = document.getElementById("extip");
+            const bruteBar = document.getElementById("bruteBar");
+            const exfilBar = document.getElementById("exfilBar");
+
+            let typingSpeed = 24; // ms per char
+            let running = false;
+            let cancelFlag = false;
+
+            // autoscroll helper: scroll terminal to bottom (used after append)
+            function autoScroll() {
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+
+            // util: append immediate line and auto-scroll
+            function appendLine(text, cls) {
+                const el = document.createElement("div");
+                el.className = "line";
+                if (cls) el.classList.add(cls);
+                el.textContent = text;
+                terminal.appendChild(el);
+                autoScroll();
+            }
+
+            // util: type text with cursor and moderate speed (auto-scroll while typing)
+            function typeLine(text) {
+                return new Promise((resolve) => {
+                    const el = document.createElement("div");
+                    el.className = "line";
+                    terminal.appendChild(el);
+                    let i = 0;
+                    const cursor = document.createElement("span");
+                    cursor.className = "cursor";
+                    function step() {
+                        if (cancelFlag) {
+                            if (!el.textContent.includes("[CANCELLED]"))
+                                el.textContent += " [CANCELLED]";
+                            autoScroll();
+                            cleanup();
+                            return resolve();
+                        }
+                        if (i < text.length) {
+                            el.textContent += text[i++];
+                            autoScroll();
+                            setTimeout(
+                                step,
+                                typingSpeed + Math.random() * typingSpeed * 0.6,
+                            );
+                        } else {
+                            el.appendChild(cursor);
+                            autoScroll();
+                            setTimeout(
+                                () => {
+                                    if (el.contains(cursor))
+                                        el.removeChild(cursor);
+                                    cleanup();
+                                    resolve();
+                                },
+                                220 + Math.random() * 320,
+                            );
+                        }
+                    }
+                    function cleanup() {
+                        /* nothing extra yet */
+                    }
+                    step();
+                });
+            }
+
+            // helpers
+            function sleep(ms) {
+                return new Promise((r) => setTimeout(r, ms));
+            }
+            function randomHex(n = 8) {
+                const s = "0123456789abcdef";
+                let r = "";
+                for (let i = 0; i < n; i++)
+                    r += s[Math.floor(Math.random() * 16)];
+                return r;
+            }
+            function randomIP() {
+                return Array.from({ length: 4 }, () =>
+                    Math.floor(Math.random() * 256),
+                ).join(".");
+            }
+            function randomSize() {
+                return Math.floor(20 + Math.random() * 980) + "kb";
+            }
+
+            function setTelemetryFor(tool) {
+                extipEl.textContent = randomIP();
+                switch (tool) {
+                    case "nmap":
+                        setBar(bruteBar, 10);
+                        setBar(exfilBar, 0);
+                        break;
+                    case "metasploit":
+                        setBar(bruteBar, 50);
+                        setBar(exfilBar, 10);
+                        break;
+                    case "aircrack":
+                        setBar(bruteBar, 25);
+                        setBar(exfilBar, 5);
+                        break;
+                    case "wireshark":
+                        setBar(bruteBar, 5);
+                        setBar(exfilBar, 0);
+                        break;
+                    case "hydra":
+                        setBar(bruteBar, 15);
+                        setBar(exfilBar, 0);
+                        break;
+                    case "burpsuite":
+                        setBar(bruteBar, 8);
+                        setBar(exfilBar, 12);
+                        break;
+                    case "john":
+                        setBar(bruteBar, 20);
+                        setBar(exfilBar, 0);
+                        break;
+                    case "tcpdump":
+                        setBar(bruteBar, 2);
+                        setBar(exfilBar, 0);
+                        break;
+                    default:
+                        setBar(bruteBar, 0);
+                        setBar(exfilBar, 0);
+                }
+            }
+            function setBar(el, pct) {
+                el.style.width = pct + "%";
+            }
+
+            async function simulateNoise(n, speedFactor = 1) {
+                for (let i = 0; i < n; i++) {
+                    if (cancelFlag) {
+                        appendLine("> [operation cancelled]");
+                        return;
+                    }
+                    appendLine(
+                        "> " +
+                            randomHex(24) +
+                            "   " +
+                            Math.floor(Math.random() * 1000) +
+                            "kb",
+                    );
+                    await sleep(
+                        110 * speedFactor + Math.random() * 180 * speedFactor,
+                    );
+                }
+            }
+
+            // tool flows (fake)
+            const toolFlows = {
+                nmap: async () => {
+                    await typeLine(
+                        "nmap -A " + randomIP() + " — scanning (simulated)",
+                    );
+                    appendLine("Host: " + randomIP());
+                    appendLine("22/tcp open  ssh");
+                    appendLine("80/tcp open  http");
+                    await sleep(220);
+                    await typeLine("Performing service detection...");
+                    await simulateNoise(6, 1);
+                    appendLine("[scan complete]");
+                },
+                metasploit: async () => {
+                    await typeLine("msfconsole — loading modules (simulated)");
+                    appendLine("Loading exploit modules...");
+                    await sleep(200);
+                    await typeLine("Launching payload...");
+                    await simulateNoise(5, 1.1);
+                    appendLine("Session opened: " + randomHex(8));
+                },
+                aircrack: async () => {
+                    await typeLine(
+                        "aircrack-ng — monitoring wlan0 (simulated)",
+                    );
+                    appendLine("Channel hopping...");
+                    await simulateNoise(6, 1.2);
+                    await typeLine("Capturing handshakes...");
+                    appendLine("[handshake captured] " + randomSize());
+                },
+                wireshark: async () => {
+                    await typeLine(
+                        "tshark -i eth0 -w capture.pcap (simulated)",
+                    );
+                    appendLine("Listening on eth0...");
+                    await simulateNoise(4, 0.9);
+                    appendLine("[packets saved] capture.pcap");
+                },
+                hydra: async () => {
+                    await typeLine(
+                        "hydra -L users.txt -P passwords.txt " +
+                            randomIP() +
+                            " ssh (simulated)",
+                    );
+                    appendLine("Starting parallel connections...");
+                    await simulateNoise(8, 1.1);
+                    appendLine(
+                        "[brute finished] 0 credentials found (simulated)",
+                    );
+                },
+                burpsuite: async () => {
+                    await typeLine("burpsuite — proxy running (simulated)");
+                    appendLine("Proxy listening on 127.0.0.1:8080");
+                    await simulateNoise(5, 0.9);
+                    appendLine("[intercepted 12 requests] (simulated)");
+                },
+                john: async () => {
+                    await typeLine(
+                        "john --wordlist=rockyou.txt hashes.txt (simulated)",
+                    );
+                    appendLine("Loaded 120k candidate words");
+                    await simulateNoise(5, 1.1);
+                    appendLine(
+                        "[password cracked] user:demo -> pass123 (simulated)",
+                    );
+                },
+                tcpdump: async () => {
+                    await typeLine("tcpdump -i eth0 -n (simulated)");
+                    appendLine("listening... press CTRL-C to stop (simulated)");
+                    await simulateNoise(6, 0.95);
+                    appendLine("[captured 340 packets] (simulated)");
+                },
+            };
+
+            async function runTool(toolId) {
+                if (running) {
+                    appendLine("[already running another simulation]");
+                    return;
+                }
+                running = true;
+                cancelFlag = false;
+                statusEl.textContent = toolId;
+                setTelemetryFor(toolId);
+                appendLine("$ running " + toolId + " (simulated)");
+                try {
+                    const flow = toolFlows[toolId];
+                    if (flow) {
+                        await flow();
+                        appendLine("> finished " + toolId + " (simulation)");
+                        setBar(
+                            bruteBar,
+                            Math.min(
+                                100,
+                                parseInt(bruteBar.style.width) + 8 || 30,
+                            ),
+                        );
+                        setBar(
+                            exfilBar,
+                            Math.min(
+                                100,
+                                parseInt(exfilBar.style.width) + 10 || 20,
+                            ),
+                        );
+                    } else {
+                        await typeLine("running " + toolId + " — (fake) ...");
+                        await simulateNoise(6);
+                        appendLine("[done]");
+                    }
+                } catch (e) {
+                    appendLine("[error in simulation]");
+                }
+                statusEl.textContent = "idle";
+                running = false;
+            }
+
+            async function runGeneric(input) {
+                if (running) {
+                    appendLine("[busy — wait a bit]");
+                    return;
+                }
+                running = true;
+                cancelFlag = false;
+                statusEl.textContent = "running";
+                setTelemetryFor(null);
+                await typeLine("$ " + input);
+                await typeLine(
+                    "> processing input & launching generic simulation...",
+                );
+                appendLine("session id: " + randomHex(16));
+                await simulateNoise(6);
+                appendLine("[generic simulation complete] " + randomSize());
+                statusEl.textContent = "idle";
+                running = false;
+            }
+
+            // bind tool clicks
+            toolsGrid.querySelectorAll(".tool").forEach((el) => {
+                el.addEventListener("click", () => {
+                    const tool = el.dataset.tool;
+                    runTool(tool);
+                });
+            });
+
+            // input interactions
+            sendBtn.addEventListener("click", () => {
+                const val = cmd.value.trim();
+                if (!val) return;
+                const name = val.toLowerCase();
+                if (Object.keys(toolFlows).includes(name)) {
+                    runTool(name);
+                } else {
+                    runGeneric(val);
+                }
+                cmd.value = "";
+                cmd.focus();
+            });
+            cmd.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    sendBtn.click();
+                }
+            });
+
+            // clear & demo
+            clearBtn.addEventListener("click", () => {
+                terminal.innerHTML = "";
+            });
+            demoBtn.addEventListener("click", async () => {
+                if (running) return;
+                const seq = ["nmap", "hydra", "aircrack"];
+                for (const t of seq) {
+                    await runTool(t);
+                    await sleep(500);
+                }
+            });
+
+            // startup welcome
+            (function init() {
+                appendLine(
+                    "Welcome to SimHack — terminal simulation (visual only)",
+                );
+                appendLine(
+                    "Klik salah satu tool atau ketik apa saja lalu Enter — output palsu akan tampil.",
+                );
+                extipEl.textContent = "—";
+            })();
+
+            // keyboard shortcut: Ctrl+K clears
+            document.addEventListener("keydown", (e) => {
+                if (e.ctrlKey && e.key.toLowerCase() === "k") {
+                    e.preventDefault();
+                    terminal.innerHTML = "";
+                }
+            });
+        </script>
+    </body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Konversi Detik ke Jam:Menit:Detik</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background: #f2f2f2;
+                padding: 30px;
+                text-align: center;
+            }
+            input {
+                width: 120px;
+                padding: 5px;
+                margin: 5px;
+                font-size: 16px;
+                text-align: center;
+            }
+            button {
+                padding: 8px 12px;
+                font-size: 16px;
+                cursor: pointer;
+            }
+            p {
+                margin-top: 15px;
+                font-weight: bold;
+            }
+        </style>
+    </head>
+    <body>
+        <h2>Konversi Total Detik --> Jam, Menit, Detik</h2>
+        <p>BY ZALDI TRENGGONO</p>
+
+        <div>
+            <input
+                type="number"
+                id="totalDetik"
+                placeholder="Masukkan total detik"
+        </div>
+
+        <button onclick="konversi()">Hitung</button>
+
+        <p id="hasil"></p>
+
+        <script>
+            function konversi() {
+                const totalDetik =
+                    parseInt(document.getElementById("totalDetik").value) || 0;
+
+                // Hitung jam, menit, dan detik
+                const jam = Math.floor(totalDetik / 3600);
+                const sisaSeng jam, menit, dan detikng jam, menit, dan detiktelahJam = totalDetik % 3600;
+                const menit = Math.floor(sisaSetelahJam / 60);
+                const detik = sisaSetelahJam % 60;
+
+                // Tampilkan hasil
+                document.getElementById("hasil").innerText =
+                    `${jam} jam, ${menit} menit, ${detik} detik`;
+            }
+        </script>
+    </body>
+</html>
